@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VisualEngine Lab — CPU vs GPU &amp; Warp Divergence Lab</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">VE</div>
+      <span class="brand-title">CPU vs GPU · Warp Lab</span>
+    </div>
+
+    <div class="presets-bar">
+      <button class="preset-btn active" data-preset="1">1 · 10× Matrix Race</button>
+      <button class="preset-btn" data-preset="2">2 · 32-Core SIMT</button>
+      <button class="preset-btn danger" data-preset="3">3 · if/else Freeze</button>
+      <button class="preset-btn danger" data-preset="4">4 · 4-Way 75% Idle</button>
+      <button class="preset-btn fix" data-preset="5">5 · Branchless Fix</button>
+    </div>
+
+    <div class="topbar-right">
+      <button class="icon-btn" id="btnRace" title="Restart 512-Op Race">↻ Re-Race</button>
+      <button class="icon-btn" id="btnFocus" title="Cycle F1-F4 Camera Spotlight">F1 Overview</button>
+      <button class="icon-btn" id="btnVertical" title="Switch 9:16 Vertical Shorts View [V]">9:16 View</button>
+      <button class="icon-btn" id="btnClean" title="Clean Record Mode [R]">Clean [R]</button>
+    </div>
+  </header>
+
+  <!-- 16:9 MAIN STAGE -->
+  <main class="app-shell">
+    <!-- LEFT HERO STAGE -->
+    <section class="left-col">
+      <div class="story-header">
+        <div>
+          <div class="story-kicker" id="storyKicker">CHAPTER 01 · SERIAL LATENCY VS PARALLEL THROUGHPUT</div>
+          <div class="story-headline" id="storyHeadline">3× Slower Cores — Yet 10× Faster Chip</div>
+          <div class="story-sub" id="storySub">Watch 1 blazing 5.5 GHz CPU core race 32 lockstep 1.8 GHz GPU cores across 512 AI math operations</div>
+        </div>
+        <div class="warp-pill" id="warpPill">WARP: 32 / 32 ACTIVE</div>
+      </div>
+
+      <!-- CARD 1: 32-CORE SIMT WARP MICROSCOPE -->
+      <div class="warp-card">
+        <div class="card-top">
+          <div class="card-title">Inside 1 NVIDIA GPU Warp (32 CUDA Cores · 1 Shared Decoder)</div>
+          <div class="pass-badge" id="passBadge">ALL 32 LANES: FMA(a, x, b)</div>
+        </div>
+        <div class="canvas-wrap">
+          <canvas id="warpCanvas"></canvas>
+        </div>
+      </div>
+
+      <!-- CARD 2: LIVE 512-TASK HEAD-TO-HEAD RACE -->
+      <div class="race-card">
+        <div class="card-top">
+          <div class="card-title">Live 512-Operation Head-to-Head Race</div>
+          <div class="pass-badge" id="raceVerdict">GPU 10.5× FASTER</div>
+        </div>
+        <div class="race-grid">
+          <div class="racer-box" id="cpuBox">
+            <div class="racer-head">
+              <span class="racer-name">1 FAST CPU CORE (5.5 GHz)</span>
+              <span class="racer-stat" id="cpuStat">0 / 512</span>
+            </div>
+            <div class="race-canvas-wrap"><canvas id="cpuRaceCanvas"></canvas></div>
+          </div>
+          <div class="racer-box winner" id="gpuBox">
+            <div class="racer-head">
+              <span class="racer-name">32-CORE GPU WARP (1.8 GHz)</span>
+              <span class="racer-stat" id="gpuStat">0 / 512</span>
+            </div>
+            <div class="race-canvas-wrap"><canvas id="gpuRaceCanvas"></canvas></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT INSPECTOR PANEL -->
+    <section class="right-col">
+      <div class="panel">
+        <div class="card-top">
+          <span class="card-title">SIMT Hardware Telemetry</span>
+          <span class="pass-badge" id="panelTag">LOCKSTEP</span>
+        </div>
+
+        <div class="eff-box" id="effBox">
+          <div>
+            <div class="eff-label">GPU Warp Efficiency</div>
+            <div class="eff-sub" id="effSub">1 pass per step · 0 cores wasted</div>
+          </div>
+          <div class="eff-num" id="effNum">100%</div>
+        </div>
+
+        <div class="util-block">
+          <div class="util-head">
+            <span>ACTIVE VS MASKED SILICON</span>
+            <span id="utilSummary">32 Active · 0 Frozen</span>
+          </div>
+          <div class="util-bar">
+            <div class="u-active" id="uActive" style="width:100%">32 ACTIVE (100%)</div>
+            <div class="u-frozen" id="uFrozen" style="width:0%"></div>
+          </div>
+        </div>
+
+        <div class="code-card">
+          <div class="code-cap">
+            <span>CUDA KERNEL · WARP PC</span>
+            <span id="codePassTag" style="color:#34d399;">PASS 1 / 1</span>
+          </div>
+          <div id="codeBody"></div>
+        </div>
+
+        <div class="metrics-mini">
+          <div class="m-tile">
+            <div class="m-lbl">Instruction Decoders</div>
+            <div class="m-val">1 Shared PC</div>
+          </div>
+          <div class="m-tile">
+            <div class="m-lbl">Serialized Passes</div>
+            <div class="m-val" id="mPasses">1× (Optimal)</div>
+          </div>
+        </div>
+
+        <div class="mode-grid">
+          <button class="mode-btn active" data-mode="matrix">AI Matrix (0 Branch)</button>
+          <button class="mode-btn danger" data-mode="ifelse">if / else (50% Freeze)</button>
+          <button class="mode-btn danger" data-mode="branch4">4-Way (75% Freeze)</button>
+          <button class="mode-btn fix" data-mode="branchless">✦ Branchless Fix</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- NATIVE 9:16 VERTICAL SHORTS STAGE -->
+  <section class="vertical-stage">
+    <div class="phone-frame">
+      <div class="v-header">
+        <div class="v-eyebrow">VISUALENGINE LAB · GPU ARCHITECTURE</div>
+        <div class="v-title-1" id="vTitle1">ONE "if" STATEMENT</div>
+        <div class="v-title-2 fail" id="vTitle2">FREEZES HALF YOUR GPU</div>
+      </div>
+
+      <div class="v-hero-card ok" id="vHeroCard">
+        <div class="v-card-meta">
+          <span id="vModeBadge">32 CUDA CORES · 1 CONDUCTOR</span>
+          <span id="vPassBadge">PASS 1 / 1</span>
+        </div>
+        <canvas id="warpCanvasVertical"></canvas>
+        <div class="v-util-bar">
+          <div class="u-active" id="vActive" style="width:100%">32 RUNNING (100%)</div>
+          <div class="u-frozen" id="vFrozen" style="width:0%"></div>
+        </div>
+      </div>
+
+      <div class="v-stat-row">
+        <div class="v-code-pill">
+          <div class="v-code-lbl">EXECUTING INSTRUCTION</div>
+          <div class="v-code-val" id="vCodeVal">FMA: 32/32 RUN</div>
+        </div>
+        <div class="v-eff-card" id="vEffCard">
+          <div class="v-eff-lbl">GPU SPEED</div>
+          <div class="v-eff-pct" id="vEffPct">100%</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <script src="warp-engine.js"></script>
+  <script src="sfx-engine.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
